@@ -26,13 +26,23 @@ jobs:
           SHA=$(echo "$ACTION_DATA" | jq -r '.referenced_workflows | .[] | select(.path | startswith("TheBoutrosLab/tool-create-release")).sha')
           echo "SHA=$SHA" >> "$GITHUB_OUTPUT"
 
+      - name: Create GitHub App token
+        id: app-token
+        uses: actions/create-github-app-token@v3
+        with:
+          client-id: ${{ vars.BL_RELEASE_APP_CLIENT_ID }}
+          private-key: ${{ secrets.BL_RELEASE_APP_PRIVATE_KEY }}
+          owner: ${{ github.repository_owner }}
+          permission-contents: write
+          permission-pull-requests: write
+
       - name: Checkout reusable repository
         uses: actions/checkout@v7
         with:
           repository: TheBoutrosLab/tool-create-release
           path: reusable
           ref: ${{ steps.workflow-parsing.outputs.SHA }}
-          token: ${{ secrets.BL_SBP_REPO_READ_TOKEN_YP }}
+          token: ${{ steps.app-token.outputs.token }}
 
       - name: Set up python
         uses: actions/setup-python@v7
@@ -46,5 +56,5 @@ jobs:
         run: finalize-release "$DRAFT"
         env:
           DRAFT: ${{ inputs.draft }}
-          # Use the other token to allow the aliasing workflow to run
-          GH_TOKEN: ${{ secrets.BL_SBP_REPO_READ_TOKEN_YP }}
+          # Use the App token to allow the aliasing workflow to run
+          GH_TOKEN: ${{ steps.app-token.outputs.token }}

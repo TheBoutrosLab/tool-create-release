@@ -57,13 +57,23 @@ jobs:
           SHA=$(echo "$ACTION_DATA" | jq -r '.referenced_workflows | .[] | select(.path | startswith("TheBoutrosLab/tool-create-release")).sha')
           echo "SHA=$SHA" >> "$GITHUB_OUTPUT"
 
+      - name: Create GitHub App token
+        id: app-token
+        uses: actions/create-github-app-token@v3
+        with:
+          client-id: ${{ vars.BL_RELEASE_APP_CLIENT_ID }}
+          private-key: ${{ secrets.BL_RELEASE_APP_PRIVATE_KEY }}
+          owner: ${{ github.repository_owner }}
+          permission-contents: write
+          permission-pull-requests: write
+
       - name: Checkout reusable repository
         uses: actions/checkout@v7
         with:
           repository: TheBoutrosLab/tool-create-release
           path: reusable
           ref: ${{ steps.workflow-parsing.outputs.SHA }}
-          token: ${{ secrets.BL_SBP_REPO_READ_TOKEN_YP }}
+          token: ${{ steps.app-token.outputs.token }}
 
       - name: Checkout calling repository
         uses: actions/checkout@v7
@@ -104,7 +114,7 @@ jobs:
       - name: Create Pull Request
         uses: peter-evans/create-pull-request@v8
         with:
-          token: ${{ secrets.BL_SBP_REPO_READ_TOKEN_YP }}
+          token: ${{ steps.app-token.outputs.token }}
           path: caller
           add-paths: ${{ inputs.changelog }},${{ inputs.version_files }}
           commit-message: ${{ steps.bump-changelog.outputs.commit_message }}
